@@ -50,8 +50,19 @@ function checkManifests() {
   check(cmd.includes('"%~dp0connector.js"'), 'Windows launcher (taskpad-connector.cmd) starts the same connector.js');
   const ext = read('extension', 'manifest.json');
   check(ext.name !== claude.name, '.mcpb extension name differs from the plugin name (they would collide in Claude)');
-  const skill = fs.readFileSync(path.join(ROOT, 'plugin', 'skills', 'taskpad', 'SKILL.md'), 'utf8');
-  check(/^---\nname: taskpad\ndescription: .+\n---\n/.test(skill), 'skill has name and description frontmatter');
+  // Every skill: frontmatter name matches its folder, and it only names tools the app has.
+  const APP_TOOLS = ['get_app_status', 'list_tasks', 'add_task', 'complete_task', 'update_task', 'delete_task', 'clear_completed', 'set_theme', 'show_message'];
+  const skillsDir = path.join(ROOT, 'plugin', 'skills');
+  const skills = fs.readdirSync(skillsDir).filter((d) => fs.statSync(path.join(skillsDir, d)).isDirectory());
+  const bad = [];
+  for (const name of skills) {
+    const text = fs.readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8');
+    const fm = /^---\nname: ([a-z0-9-]+)\ndescription: (.+)\n---\n/.exec(text);
+    if (!fm || fm[1] !== name || fm[2].length > 1024) bad.push(`${name}: frontmatter`);
+    for (const [, tool] of text.matchAll(/`([a-z]+_[a-z_]+)`/g)) if (!APP_TOOLS.includes(tool)) bad.push(`${name}: unknown tool ${tool}`);
+  }
+  check(bad.length === 0, `${skills.length} skills have valid frontmatter and only name real app tools${bad.length ? ` (${bad.join('; ')})` : ''}`);
+  check(['taskpad', 'add', 'list', 'done', 'remove', 'edit', 'clear-done', 'review'].every((s) => skills.includes(s)), 'command skills present: add, list, done, remove, edit, clear-done, review');
   const cmk = read('.claude-plugin', 'marketplace.json').plugins[0];
   const omk = read('.agents', 'plugins', 'marketplace.json').plugins[0];
   check(cmk.source === './plugin' && omk.source.path === './plugin' && cmk.name === omk.name, 'Claude and ChatGPT marketplaces point at the same ./plugin folder');

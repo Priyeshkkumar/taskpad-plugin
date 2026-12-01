@@ -10,6 +10,8 @@ The tools come from the Taskpad desktop app running on the user's computer. They
 4. Deleting is permanent. For `delete_task` and `clear_completed`, confirm first unless the user named the exact task or clearly asked to clear completed ones.
 5. To show the user something in the app (a reminder, a summary), use `show_message`.
 
+For common jobs this plugin also has focused skills: `add`, `list`, `done`, `edit`, `remove`, `clear-done` and `review`. Follow the matching one when the request fits it.
+
 If a tool you need is not in the list, the user has switched it off. Say which one, and that they can turn it on in Taskpad's **MCP tools** panel or with `taskpad tools enable <name>`. Don't work around it with other tools.
 
 If no Taskpad tools are available at all, the connector isn't connected. In Claude Desktop chat, the Taskpad extension (`taskpad.mcpb`) must be installed and switched on. In ChatGPT desktop and Claude Code, this plugin starts the connector itself; ask the user to check that the Taskpad app is open and to restart the chat app.
