@@ -8,8 +8,10 @@ The same `plugin/` folder is read by both apps:
 plugin/
   .claude-plugin/plugin.json   Claude's manifest
   plugin.json                  ChatGPT's manifest (agent-plugins format)
-  .mcp.json                    Claude: start connector.js over stdio
-  mcp.json                     ChatGPT: start connector.js over stdio
+  .mcp.json                    Claude: start connector.js with node
+  mcp.json                     ChatGPT: start ./taskpad-connector
+  taskpad-connector            launcher for macOS/Linux (sh): finds Node, runs connector.js
+  taskpad-connector.cmd        the same launcher for Windows
   connector.js                 the connector: plain Node, no dependencies
   skills/taskpad/SKILL.md      the skill, shared by both
 ```
@@ -32,18 +34,29 @@ claude plugin install taskpad@taskpad-plugins
 In Claude Code the plugin brings the skill and starts the connector, so you don't need the `.mcpb`.
 
 ### ChatGPT desktop
+Add this repo as a marketplace, then install **Taskpad** from it:
+
 ```bash
-git clone https://github.com/Priyeshkkumar/taskpad-plugin && cd taskpad-plugin
-npm run install-chatgpt
+codex plugin marketplace add Priyeshkkumar/taskpad-plugin
 ```
-Restart ChatGPT and install **Taskpad** from your personal plugins. The plugin brings the skill and starts the connector. It works in local (desktop) threads.
 
-What `install-chatgpt` does:
-- Copies `plugin/` to `~/.codex/plugins/taskpad`.
-- Adds the plugin to `~/.agents/plugins/marketplace.json`. Your other entries stay, and a `.bak` copy is written first.
-- Writes the absolute path of your `node` into the installed `mcp.json`, because desktop apps start with a short `PATH` that doesn't include nvm's `node`.
+The repo has `.agents/plugins/marketplace.json`, so the ChatGPT desktop app can also add it from its plugin settings. The plugin brings the skill and starts the connector. It works in local (desktop) threads.
 
-You can also add this repo as a marketplace (`codex plugin marketplace add Priyeshkkumar/taskpad-plugin`; the repo has `.agents/plugins/marketplace.json`). That route runs plain `node`, which has to be on the app's `PATH`.
+### Why ChatGPT goes through a launcher
+Desktop apps start plugins with a minimal `PATH` (`/usr/bin:/bin:...`). A bare `node` command then fails when Node was installed with nvm, Homebrew, Volta or fnm ([openai/codex#58004](https://github.com/openai/codex/issues/58004)). The plugin loader also rejects absolute command paths. It only accepts a bare name or a contained `./` path.
+
+So `mcp.json` runs `./taskpad-connector`, which looks for Node in this order:
+1. `$TASKPAD_NODE`
+2. `node` on `PATH`
+3. nvm and fnm (newest version first)
+4. Volta, asdf, Homebrew, `/usr/local`, `/usr/bin`
+5. The Node.js that ships inside the ChatGPT / Codex desktop app, for example `/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node`
+
+It needs Node 18 or newer, so on a Mac with ChatGPT installed you don't have to install Node at all.
+
+On Windows, `taskpad-connector.cmd` does the same job. It checks `%TASKPAD_NODE%`, `node` on `PATH`, then the Node.js installer, nvm-windows, Volta and Scoop folders.
+
+**Windows hasn't been tested yet.** Whether ChatGPT for Windows resolves `./taskpad-connector` to the `.cmd` file is unverified. If it doesn't start, please open an issue.
 
 ## Build the files
 
@@ -69,5 +82,6 @@ The test runs the connector the way Claude and ChatGPT start it, against a small
 - that `tools/list_changed` is passed on
 - that the app stopping is handled
 - that both manifests and both marketplaces describe the same plugin
+- that the launcher finds Node with an empty `PATH` and answers over stdio
 
 The full app-side tests live in the Taskpad repo.

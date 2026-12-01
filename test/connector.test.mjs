@@ -41,7 +41,13 @@ function checkManifests() {
   check(claude.name === openai.name && claude.version === openai.version, 'Claude and ChatGPT manifests share name and version');
   const cm = read('plugin', '.mcp.json').mcpServers.taskpad;
   const om = read('plugin', 'mcp.json').mcpServers.taskpad;
-  check(cm.args[0] === '${CLAUDE_PLUGIN_ROOT}/connector.js' && om.args[0] === '${PLUGIN_ROOT}/connector.js', 'both MCP configs start the same connector.js');
+  check(cm.args[0] === '${CLAUDE_PLUGIN_ROOT}/connector.js', 'Claude MCP config starts connector.js with node');
+  check(
+    om.command === './taskpad-connector' && om.cwd === '${PLUGIN_ROOT}' && (fs.statSync(path.join(ROOT, 'plugin', 'taskpad-connector')).mode & 0o111) !== 0,
+    'ChatGPT MCP config uses the contained, executable ./taskpad-connector launcher',
+  );
+  const cmd = fs.readFileSync(path.join(ROOT, 'plugin', 'taskpad-connector.cmd'), 'utf8');
+  check(cmd.includes('"%~dp0connector.js"'), 'Windows launcher (taskpad-connector.cmd) starts the same connector.js');
   const ext = read('extension', 'manifest.json');
   check(ext.name !== claude.name, '.mcpb extension name differs from the plugin name (they would collide in Claude)');
   const skill = fs.readFileSync(path.join(ROOT, 'plugin', 'skills', 'taskpad', 'SKILL.md'), 'utf8');
@@ -49,6 +55,41 @@ function checkManifests() {
   const cmk = read('.claude-plugin', 'marketplace.json').plugins[0];
   const omk = read('.agents', 'plugins', 'marketplace.json').plugins[0];
   check(cmk.source === './plugin' && omk.source.path === './plugin' && cmk.name === omk.name, 'Claude and ChatGPT marketplaces point at the same ./plugin folder');
+}
+
+// ------------------------------------------------------------- launcher ---
+// Starts the sh launcher with an empty PATH and HOME, like a desktop app with a minimal
+// environment, pointing TASKPAD_NODE at this Node so the check works on any machine.
+function checkLauncher() {
+  if (process.platform === 'win32') {
+    console.log('  --  sh launcher check skipped on Windows');
+    return Promise.resolve();
+  }
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'taskpad-home-'));
+  return new Promise((resolve, reject) => {
+    const proc = spawn(path.join(ROOT, 'plugin', 'taskpad-connector'), [], {
+      cwd: '/',
+      env: { PATH: '', HOME: home, TASKPAD_NODE: process.execPath, TASKPAD_DATA_DIR: dataDir },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let out = '';
+    let err = '';
+    proc.stdout.on('data', (d) => {
+      out += d;
+      if (out.includes('\n')) {
+        proc.kill();
+        try {
+          check(JSON.parse(out.split('\n')[0]).result.serverInfo.name === 'taskpad' && err.includes(`using node at ${process.execPath}`), 'sh launcher finds Node with an empty PATH and answers over stdio');
+          resolve();
+        } catch (e) {
+          reject(e);
+        }
+      }
+    });
+    proc.stderr.on('data', (d) => (err += d));
+    proc.on('error', reject);
+    proc.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't' } } })}\n`);
+  }).finally(() => fs.rmSync(home, { recursive: true, force: true }));
 }
 
 // ------------------------------------------------- stand-in Taskpad app ---
@@ -155,6 +196,7 @@ function startConnector() {
 
 async function main() {
   checkManifests();
+  await checkLauncher();
 
   const c = startConnector();
   const init = await c.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test' } });

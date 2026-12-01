@@ -1,0 +1,60 @@
+#!/bin/sh
+# Starts connector.js with a Node.js it can find. ChatGPT desktop (and other desktop apps)
+# start plugins with a minimal PATH (/usr/bin:/bin:...), so a Node installed with nvm,
+# Homebrew, Volta or fnm isn't found by a bare `node`. Only shell built-ins are used here,
+# because PATH may be empty.
+#
+# Order: $TASKPAD_NODE, `node` on PATH, version managers and Homebrew, and finally the
+# Node.js that ships inside the ChatGPT / Codex desktop app. Node 18 or newer is needed.
+
+case "$0" in
+  */*) here=${0%/*} ;;
+  *) here=. ;;
+esac
+here=$(cd "$here" && pwd) || exit 1
+
+ok() {
+  [ -n "$1" ] && [ -x "$1" ] && "$1" -e 'process.exit(+process.versions.node.split(".")[0] >= 18 ? 0 : 1)' 2>/dev/null
+}
+
+try() {
+  if ok "$1"; then
+    echo "[taskpad-connector] using node at $1" >&2
+    exec "$1" "$here/connector.js"
+  fi
+}
+
+try "$TASKPAD_NODE"
+try "$(command -v node 2>/dev/null)"
+
+# Version managers: newest version first. Glob order is alphabetical, so collect the
+# candidates in reverse with the positional parameters (no subshells and no stdin
+# redirects: exec must keep the chat app's stdin).
+for root in "$HOME/.nvm/versions/node" "$HOME/.local/share/fnm/node-versions" "$HOME/Library/Application Support/fnm/node-versions"; do
+  [ -d "$root" ] || continue
+  set --
+  for d in "$root"/*; do
+    for n in "$d/bin/node" "$d/installation/bin/node"; do
+      [ -x "$n" ] && set -- "$n" "$@"
+    done
+  done
+  for n in "$@"; do try "$n"; done
+done
+
+for n in \
+  "$HOME/.volta/bin/node" \
+  "$HOME/.asdf/shims/node" \
+  "$HOME/.local/bin/node" \
+  /opt/homebrew/bin/node \
+  /usr/local/bin/node \
+  /usr/bin/node \
+  /Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node \
+  /Applications/Codex.app/Contents/Resources/cua_node/bin/node \
+  /Applications/Codex.app/Contents/Resources/node \
+  "$HOME/Applications/ChatGPT.app/Contents/Resources/cua_node/bin/node" \
+  "$HOME/Applications/Codex.app/Contents/Resources/cua_node/bin/node"; do
+  try "$n"
+done
+
+echo "[taskpad-connector] Node.js 18 or newer was not found. Install Node.js, or set TASKPAD_NODE to its full path." >&2
+exit 127

@@ -3,8 +3,8 @@
   "mcpServers": {
     "taskpad": {
       "type": "stdio",
-      "command": "node",
-      "args": ["${PLUGIN_ROOT}/connector.js"],
+      "command": "./taskpad-connector",
+      "args": [],
       "cwd": "${PLUGIN_ROOT}"
     }
   }
