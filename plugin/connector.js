@@ -16,7 +16,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 
-const INFO = { name: 'taskpad', title: 'Taskpad', version: '1.2.0' };
+const INFO = { name: 'taskpad', title: 'Taskpad', version: '1.3.0' };
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_LINE_BYTES = 4 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 30000;
@@ -77,6 +77,17 @@ function readDiscovery() {
 
 class AppUnavailable extends Error {}
 
+// The chat app that started this connector, from its initialize (clientInfo). Sent to the
+// Taskpad app with every request, so its activity log can say who called which tool.
+let clientHeader = 'unknown';
+
+function rememberClient(params) {
+  const info = isPlainObject(params) && isPlainObject(params.clientInfo) ? params.clientInfo : {};
+  const text = `${info.name || 'unknown'} ${info.version || ''}`.replace(/[^\x20-\x7e]/g, '').trim().slice(0, 120);
+  clientHeader = text || 'unknown';
+  log(`client: ${clientHeader}`);
+}
+
 function post(app, message) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(message);
@@ -86,6 +97,7 @@ function post(app, message) {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${app.token}`,
+          'X-Taskpad-Client': clientHeader,
           'Content-Type': 'application/json',
           Accept: 'application/json, text/event-stream',
           'Content-Length': Buffer.byteLength(body),
@@ -227,6 +239,7 @@ function offlineResult(method, params) {
 
 async function handleRequest(msg) {
   if (msg.method === 'initialize') {
+    rememberClient(msg.params);
     const requested = isPlainObject(msg.params) ? msg.params.protocolVersion : undefined;
     const version = PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0];
     return {

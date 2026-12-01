@@ -61,15 +61,18 @@ Each prompt takes one free-text argument, because Claude Code splits command arg
 First install and open the [Taskpad app](https://github.com/Priyeshkkumar/taskpad).
 
 ### Claude Desktop (chat)
-1. **Plugin** (the skill): Customize → Plugins → Add marketplace → `Priyeshkkumar/taskpad-plugin`, then install **taskpad**. Or upload `dist/taskpad-plugin.zip`.
-2. **Tools**: install `dist/taskpad.mcpb` (double-click it, or Settings → Extensions). Claude chat doesn't start a plugin's local MCP server, so this extension runs the same `connector.js` for it.
+Customize → Plugins → Add marketplace → `Priyeshkkumar/taskpad-plugin`, then install **taskpad**. Or upload `dist/taskpad-plugin.zip`.
+
+That's all. Current Claude Desktop starts the plugin's MCP server itself and passes its tools to Chat. Its log shows `Connected to plugin:taskpad:taskpad (8 tools)`, then `localMcpBridge announcing plugin:taskpad:taskpad`. The plugin runs plain `node`, which Claude Desktop finds on its own (an nvm install worked).
+
+**`taskpad.mcpb` is optional.** Install it only on a Mac without Node.js, because it runs the same connector on Claude's built-in Node. Don't install both: Chat would then list every tool twice.
 
 ### Claude Code
 ```bash
 claude plugin marketplace add Priyeshkkumar/taskpad-plugin
 claude plugin install taskpad@taskpad-plugins
 ```
-In Claude Code the plugin brings the skill and starts the connector, so you don't need the `.mcpb`.
+The plugin brings the skills and starts the connector.
 
 ### ChatGPT desktop
 Add this repo as a marketplace, then install **Taskpad** from it:
@@ -109,7 +112,7 @@ Each release bumps `version` in both `plugin/.claude-plugin/plugin.json` and `pl
   claude plugin marketplace update taskpad-plugins
   claude plugin update taskpad@taskpad-plugins
   ```
-- **Claude Desktop:** marketplaces you add are refreshed from GitHub. You can also update the plugin from Customize → Plugins. Install a new `taskpad.mcpb` only when the connector changes; the CHANGELOG says when.
+- **Claude Desktop:** marketplaces you add are refreshed from GitHub. You can also update the plugin from Customize → Plugins. If you use the optional `taskpad.mcpb`, reinstall it when the connector changes; the CHANGELOG says when.
 
 ## Build the files
 

@@ -108,6 +108,7 @@ function startFakeApp() {
   const token = crypto.randomBytes(16).toString('hex');
   const streams = new Set();
   let tools = ['get_app_status', 'list_tasks', 'add_task'];
+  const seenClients = [];
   const server = http.createServer((req, res) => {
     if (req.headers.authorization !== `Bearer ${token}`) {
       res.writeHead(401).end();
@@ -120,6 +121,7 @@ function startFakeApp() {
       req.on('close', () => streams.delete(res));
       return;
     }
+    seenClients.push(req.headers['x-taskpad-client']);
     let body = '';
     req.on('data', (c) => (body += c));
     req.on('end', () => {
@@ -151,6 +153,7 @@ function startFakeApp() {
           for (const s of streams) s.write(`event: message\ndata: ${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })}\n\n`);
         },
         streams: () => streams.size,
+        seenClients: () => seenClients,
         stop() {
           for (const s of streams) s.destroy();
           server.close();
@@ -215,7 +218,7 @@ async function main() {
   await checkLauncher();
 
   const c = startConnector();
-  const init = await c.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test' } });
+  const init = await c.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'claude-ai', version: '0.14.3' } });
   c.initialized();
   check(init.result.serverInfo.name === 'taskpad' && init.result.capabilities.tools.listChanged && init.result.capabilities.prompts.listChanged, 'connector starts over stdio and advertises tools and prompts listChanged');
   check((await c.request('prompts/list')).result.prompts.length === 0, 'app not running -> no prompts');
@@ -229,6 +232,7 @@ async function main() {
   check((await c.toolNames()).length === 3, 'app appears -> connector notifies and lists its tools');
   const call = await c.request('tools/call', { name: 'add_task', arguments: { title: 'x' } });
   check(call.result.structuredContent.from === 'fake app' && call.result.structuredContent.args.title === 'x', 'tool calls are forwarded to the app');
+  check(app.seenClients().length > 0 && app.seenClients().every((h) => h === 'claude-ai 0.14.3'), "every forwarded request names the chat app (X-Taskpad-Client from its clientInfo)");
   check(c.promptChanges() > 0 && (await c.request('prompts/list')).result.prompts[0].name === 'add', "app appears -> prompts/list_changed, and the app's prompts are listed");
   const got = await c.request('prompts/get', { name: 'add', arguments: { tasks: 'milk' } });
   check(got.result.messages[0].content.text === 'fake prompt add: milk', 'prompts/get is forwarded to the app');

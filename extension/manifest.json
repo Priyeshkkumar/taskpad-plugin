@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "taskpad-connector",
   "display_name": "Taskpad",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Gives Claude Desktop chat the tools of the Taskpad desktop app on this computer.",
   "long_description": "Claude Desktop chat doesn't start a plugin's local MCP server, so this extension runs the Taskpad connector for it. The connector has no tools of its own: it forwards to the Taskpad app on 127.0.0.1. Tools switched off in Taskpad disappear here within a second. If the app isn't running, it says so and connects when the app starts.",
   "author": {

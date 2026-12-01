@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- **Activity log:** the connector now tells the Taskpad app which chat app it serves. It sends `X-Taskpad-Client: <name> <version>`, taken from the chat app's `initialize`. The app (1.2.0 or newer) logs every tool and prompt call with that name; see `taskpad logs`.
+- **Claude Desktop:** the `.mcpb` is now optional. Current Claude Desktop runs the plugin's MCP server in Chat by itself. Use the `.mcpb` only on a Mac without Node.js, and don't install both, or the tools show twice.
+- **Connector:** changed. Reinstall `taskpad.mcpb` if you use it.
+
 ## 1.2.0
 
 - **MCP prompts:** the connector now passes on the Taskpad app's MCP prompts and `prompts/list_changed`, so the commands are dynamic in Claude.
