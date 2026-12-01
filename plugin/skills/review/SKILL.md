@@ -2,6 +2,8 @@
 name: review
 description: Review the Taskpad to-do list and suggest what to do next - a short summary of open tasks, the top three to focus on, and stale or duplicate tasks - and show the plan in the Taskpad window. Use when the user runs this command or asks what to work on, to plan their day, or for a summary of their tasks.
 ---
+If native Taskpad MCP tools are missing, read [connection routing](../taskpad/references/connection.md) before continuing. It provides a bundled request runner only when local execution is allowed. Do not use a fallback after a permission denial or to override a disabled tool.
+
 # Review the Taskpad list
 
 Focus: $ARGUMENTS

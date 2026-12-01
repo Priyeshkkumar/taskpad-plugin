@@ -12,6 +12,6 @@ The tools come from the Taskpad desktop app running on the user's computer. They
 
 For common jobs this plugin also has focused skills: `add`, `list`, `done`, `edit`, `remove`, `clear-done` and `review`. Follow the matching one when the request fits it.
 
-If a tool you need is not in the list, the user has switched it off. Say which one, and that they can turn it on in Taskpad's **MCP tools** panel or with `taskpad tools enable <name>`. Don't work around it with other tools.
+If a required tool is absent from Taskpad's own enabled-tools list, say it is disabled and let the user turn it on in the app's **MCP tools** panel. Do not override switches.
 
-If no Taskpad tools are available at all, the connector isn't connected. In Claude Desktop chat, the Taskpad extension (`taskpad.mcpb`) must be installed and switched on. In ChatGPT desktop and Claude Code, this plugin starts the connector itself; ask the user to check that the Taskpad app is open and to restart the chat app.
+If all native Taskpad MCP tools are missing, read [connection routing](references/connection.md). It describes the bundled one-request fallback for hosts that permit local execution. Do not use it after a permission denial or host policy restriction. The plugin never edits the chat app's configuration. If local execution is unavailable, explain that the host has not exposed a usable connection.

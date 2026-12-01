@@ -13,6 +13,7 @@ plugin/
   taskpad-connector            launcher for macOS/Linux (sh): finds Node, runs connector.js
   taskpad-connector.cmd        the same launcher for Windows
   connector.js                 the connector: plain Node, no dependencies
+  taskpad-request.cjs           one-request runner using the same connector
   skills/                      the skills, shared by both (see Commands)
 ```
 
@@ -63,9 +64,9 @@ First install and open the [Taskpad app](https://github.com/Priyeshkkumar/taskpa
 ### Claude Desktop (chat)
 Customize → Plugins → Add marketplace → `Priyeshkkumar/taskpad-plugin`, then install **taskpad**. Or upload `dist/taskpad-plugin.zip`.
 
-That's all. Current Claude Desktop starts the plugin's MCP server itself and passes its tools to Chat. Its log shows `Connected to plugin:taskpad:taskpad (8 tools)`, then `localMcpBridge announcing plugin:taskpad:taskpad`. The plugin runs plain `node`, which Claude Desktop finds on its own (an nvm install worked).
+On the previously tested Mac, Claude Desktop started the plugin's MCP server and passed its tools to Chat. Its log showed `Connected to plugin:taskpad:taskpad (8 tools)`, then `localMcpBridge announcing plugin:taskpad:taskpad`. This is an observation, not a cross-version guarantee: Anthropic's current platform-support table marks plugin local MCP servers as ignored in Chat. Keep the desktop extension as an alternative when the plugin's tools are unavailable. The plugin's normal MCP configuration uses `node` (an nvm install worked on that Mac).
 
-**`taskpad.mcpb` is optional.** Install it only on a Mac without Node.js, because it runs the same connector on Claude's built-in Node. Don't install both: Chat would then list every tool twice.
+**`taskpad.mcpb` is optional.** It runs the same connector on Claude's built-in Node, including when a separate Node installation is unavailable or the plugin-only route does not expose tools. Use one native connector at a time to avoid duplicate tools.
 
 ### Claude Code
 ```bash
@@ -81,7 +82,15 @@ Add this repo as a marketplace, then install **Taskpad** from it:
 codex plugin marketplace add Priyeshkkumar/taskpad-plugin
 ```
 
-The repo has `.agents/plugins/marketplace.json`, so the ChatGPT desktop app can also add it from its plugin settings. The plugin brings the skill and starts the connector. It works in local (desktop) threads.
+The repo has `.agents/plugins/marketplace.json`, so the ChatGPT desktop app can add it from plugin settings without installing the Codex CLI. The plugin declares its MCP server and brings the skills. Native MCP tools work in local Codex threads. Some ChatGPT Work sessions load the skills without exposing the bundled tools, including after restart.
+
+### Plugin-only fallback for missing native tools
+
+Version 1.4.0 includes `taskpad-request.cjs`. If native Taskpad tools are absent and the host permits local script execution, the skills can run one request through the existing launcher with `TASKPAD_REQUEST_MODE=1`. The runner reuses the same connector, reads Taskpad's discovery file, checks the app's advertised tools and forwards the call to its authenticated loopback MCP server. It exits afterward; it does not create a background service.
+
+There is **no setup step that edits ChatGPT or Claude configuration**, no global MCP registration and no Codex/Claude CLI dependency. Only the Node runtime is needed; the existing launcher can find the desktop app's bundled Node. Skills resolve the current installed plugin folder each time, rather than retaining a versioned cache path.
+
+The fallback must not be used after a permission denial, host policy restriction or explicit tool-disable instruction. It cannot enable a switched-off tool. If local execution is unavailable, the plugin must report that limitation. This fallback does not fix native MCP discovery or supply persistent notifications. Its runner is tested on macOS; a fresh ChatGPT Work UI test and Windows verification remain pending.
 
 ### Why ChatGPT goes through a launcher
 Desktop apps start plugins with a minimal `PATH` (`/usr/bin:/bin:...`). A bare `node` command then fails when Node was installed with nvm, Homebrew, Volta or fnm ([openai/codex#58004](https://github.com/openai/codex/issues/58004)). The plugin loader also rejects absolute command paths. It only accepts a bare name or a contained `./` path.
@@ -140,5 +149,6 @@ The test runs the connector the way Claude and ChatGPT start it, against a small
 - that both manifests and both marketplaces describe the same plugin
 - that every skill has valid frontmatter and names only tools the app really has
 - that the launcher finds Node with an empty `PATH` and answers over stdio
+- that the bundled one-request route enforces tool availability and works from a relocated installed plugin with no agent CLI or host-config changes
 
 The full app-side tests live in the Taskpad repo.

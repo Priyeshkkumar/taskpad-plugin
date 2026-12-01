@@ -16,7 +16,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 
-const INFO = { name: 'taskpad', title: 'Taskpad', version: '1.3.0' };
+const INFO = { name: 'taskpad', title: 'Taskpad', version: '1.4.0' };
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_LINE_BYTES = 4 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 30000;
@@ -334,4 +334,5 @@ function start() {
   watchApp();
 }
 
-start();
+module.exports = { INFO, handleRequest };
+if (require.main === module) start();

@@ -2,6 +2,8 @@
 name: edit
 description: Change a Taskpad task's title, notes or priority. Use when the user runs this command or asks to rename a task, change or add its details, or make it high, normal or low priority.
 ---
+If native Taskpad MCP tools are missing, read [connection routing](../taskpad/references/connection.md) before continuing. It provides a bundled request runner only when local execution is allowed. Do not use a fallback after a permission denial or to override a disabled tool.
+
 # Edit a Taskpad task
 
 Change: $ARGUMENTS

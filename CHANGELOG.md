@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- **Plugin-only fallback:** when native Taskpad MCP tools are absent, skills can use the bundled `taskpad-request.cjs` runner through the existing Node launcher, provided the host permits local execution. The runner reuses the connector's MCP forwarding, checks advertised tools and exits after one request.
+- **No host configuration changes:** no standalone MCP registration, setup command, TOML dependency, Codex/Claude CLI, or installation hook is required. The installed plugin location is resolved for each request, so reinstalling at a new cache path does not leave a pinned path.
+- **Permissions:** native tools remain preferred. Skills must not use the runner after a permission denial, host policy restriction or explicit tool-disable instruction. The Taskpad app still enforces tool switches and argument validation.
+- **Verification:** connector and runner tests cover offline behavior, authenticated forwarding, disabled-tool refusal, literal JSON input, empty PATH, installed paths with spaces and reinstall relocation. A fresh ChatGPT Work UI test of this new fallback and Windows end-to-end testing remain pending.
+
 ## 1.3.0
 
 - **Activity log:** the connector now tells the Taskpad app which chat app it serves. It sends `X-Taskpad-Client: <name> <version>`, taken from the chat app's `initialize`. The app (1.2.0 or newer) logs every tool and prompt call with that name; see `taskpad logs`.

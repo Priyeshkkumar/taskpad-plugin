@@ -2,6 +2,8 @@
 name: done
 description: Mark Taskpad tasks as done (or re-open them). Use when the user runs this command or says they finished, completed, did, or ticked off a task, or wants to undo that.
 ---
+If native Taskpad MCP tools are missing, read [connection routing](../taskpad/references/connection.md) before continuing. It provides a bundled request runner only when local execution is allowed. Do not use a fallback after a permission denial or to override a disabled tool.
+
 # Mark tasks done in Taskpad
 
 Which tasks: $ARGUMENTS

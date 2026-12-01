@@ -2,6 +2,8 @@
 name: remove
 description: Delete tasks from the Taskpad to-do list. Use when the user runs this command or asks to remove, delete, or drop a task (not to mark it done).
 ---
+If native Taskpad MCP tools are missing, read [connection routing](../taskpad/references/connection.md) before continuing. It provides a bundled request runner only when local execution is allowed. Do not use a fallback after a permission denial or to override a disabled tool.
+
 # Remove tasks from Taskpad
 
 Which tasks: $ARGUMENTS

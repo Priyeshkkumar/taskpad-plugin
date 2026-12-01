@@ -12,6 +12,8 @@ case "$0" in
   *) here=. ;;
 esac
 here=$(cd "$here" && pwd) || exit 1
+entry="$here/connector.js"
+if [ "$TASKPAD_REQUEST_MODE" = 1 ]; then entry="$here/taskpad-request.cjs"; fi
 
 ok() {
   [ -n "$1" ] && [ -x "$1" ] && "$1" -e 'process.exit(+process.versions.node.split(".")[0] >= 18 ? 0 : 1)' 2>/dev/null
@@ -20,7 +22,7 @@ ok() {
 try() {
   if ok "$1"; then
     echo "[taskpad-connector] using node at $1" >&2
-    exec "$1" "$here/connector.js"
+    exec "$1" "$entry"
   fi
 }
 

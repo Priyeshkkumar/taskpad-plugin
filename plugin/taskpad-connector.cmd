@@ -26,4 +26,10 @@ exit /b 127
 
 :run
 echo [taskpad-connector] using node at %NODE% 1>&2
+if "%TASKPAD_REQUEST_MODE%"=="1" goto request
 "%NODE%" "%~dp0connector.js" %*
+exit /b %ERRORLEVEL%
+
+:request
+"%NODE%" "%~dp0taskpad-request.cjs"
+exit /b %ERRORLEVEL%

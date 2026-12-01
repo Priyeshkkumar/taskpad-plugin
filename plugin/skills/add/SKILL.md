@@ -2,6 +2,8 @@
 name: add
 description: Add one or more tasks to the Taskpad to-do list. Use when the user runs this command or asks to add, note down, or remember a task or to-do in Taskpad.
 ---
+If native Taskpad MCP tools are missing, read [connection routing](../taskpad/references/connection.md) before continuing. It provides a bundled request runner only when local execution is allowed. Do not use a fallback after a permission denial or to override a disabled tool.
+
 # Add tasks to Taskpad
 
 Tasks to add: $ARGUMENTS

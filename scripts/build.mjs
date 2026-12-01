@@ -2,8 +2,7 @@
 // Builds dist/:
 //   taskpad-plugin.zip  the one plugin folder: upload it to Claude (Customize > Plugins >
 //                       Upload plugin) or ChatGPT; both read the same files
-//   taskpad.mcpb        Claude Desktop extension running the same connector (Claude chat
-//                       ignores a plugin's local MCP server, so its tools come from this)
+//   taskpad.mcpb        optional Claude Desktop extension running the same connector
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

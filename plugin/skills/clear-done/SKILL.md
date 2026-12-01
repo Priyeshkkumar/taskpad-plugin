@@ -2,6 +2,8 @@
 name: clear-done
 description: Delete every completed task from the Taskpad to-do list at once. Use when the user runs this command or asks to clear, clean up or remove finished/done tasks.
 ---
+If native Taskpad MCP tools are missing, read [connection routing](../taskpad/references/connection.md) before continuing. It provides a bundled request runner only when local execution is allowed. Do not use a fallback after a permission denial or to override a disabled tool.
+
 # Clear completed tasks in Taskpad
 
 1. Call the tool ending in `list_tasks` with `status: "done"`. If there are none, say there's nothing to clear and stop.
