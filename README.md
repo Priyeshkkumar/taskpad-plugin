@@ -37,7 +37,24 @@ How each app runs them:
 
 When a command needs a tool that is switched off in Taskpad, it says so and tells you how to turn the tool on. It doesn't work around it.
 
-`connector.js` has no tools of its own. It finds the running Taskpad app through `~/.taskpad/app.json` and forwards requests to it on `127.0.0.1`. When you switch a tool on or off in Taskpad, the app sends `tools/list_changed` and the connector passes it on, so open chats update. If Taskpad isn't open, the connector offers only `get_app_status`, which says so. The tools come back when the app starts.
+### Static skills and dynamic MCP prompts
+
+The skills above are files in the plugin. They are always listed, even when the tool they need is switched off. The Taskpad app also serves the same commands as **MCP prompts**, and those are dynamic:
+
+- **Hidden when a tool is off.** A prompt is listed only while every tool it needs is on. Switching a tool off sends `prompts/list_changed`. For example, with `delete_task` off, `remove` disappears, and `clear-done` shows up only once `clear_completed` is on.
+- **Built with live data.** The prompt text is made when you pick it and includes the current tasks, so "done milk" can be matched to an id straight away.
+
+Where they show up:
+
+| App | MCP prompts | Example |
+|---|---|---|
+| Claude Code | Slash commands | `/mcp__plugin_taskpad_taskpad__add Buy eggs urgent, call mom` |
+| Claude Desktop | **+** menu → Taskpad, with a form for the argument | |
+| ChatGPT desktop | **Not shown.** ChatGPT doesn't request MCP prompts yet ([openai/codex#5059](https://github.com/openai/codex/issues/5059)), so use the skills there | |
+
+Each prompt takes one free-text argument, because Claude Code splits command arguments on spaces.
+
+`connector.js` has no tools of its own. It finds the running Taskpad app through `~/.taskpad/app.json` and forwards requests to it on `127.0.0.1`. When you switch a tool on or off in Taskpad, the app sends `tools/list_changed` (and `prompts/list_changed` when the prompt list changes) and the connector passes them on, so open chats update. If Taskpad isn't open, the connector offers only `get_app_status`, which says so. The tools come back when the app starts.
 
 ## Install
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+- **MCP prompts:** the connector now passes on the Taskpad app's MCP prompts and `prompts/list_changed`, so the commands are dynamic in Claude.
+  - They're hidden when the tool they need is off.
+  - They're built with the current tasks.
+  - Claude Code shows them as `/mcp__plugin_taskpad_taskpad__<name>`, Claude Desktop under **+**.
+  - ChatGPT doesn't show MCP prompts yet; the skills cover it there.
+  - Needs Taskpad app 1.1.0 or newer.
+- **Connector:** changed, so **reinstall `taskpad.mcpb`** in Claude Desktop.
+
 ## 1.1.0
 
 - **Commands:** added seven command skills: `add`, `list`, `done`, `edit`, `remove`, `clear-done` and `review`. In Claude Code they are `/taskpad:add` and so on. Claude chat and ChatGPT pick them by name or by what you ask.

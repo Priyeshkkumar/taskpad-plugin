@@ -5,7 +5,7 @@
 //
 // Claude starts this over stdio. It holds no tools: it forwards every MCP request to the
 // Taskpad app on 127.0.0.1 (found through <data dir>/app.json) and passes the app's
-// notifications (tools/list_changed) back. Tools and their on/off switches live in the
+// notifications (tools/list_changed, prompts/list_changed) back. Tools and their on/off switches live in the
 // app, so they can change without this connector being reinstalled.
 //
 // If the app isn't running, the connector offers a single get_app_status tool that
@@ -16,7 +16,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 
-const INFO = { name: 'taskpad', title: 'Taskpad', version: '1.0.0' };
+const INFO = { name: 'taskpad', title: 'Taskpad', version: '1.2.0' };
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_LINE_BYTES = 4 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 30000;
@@ -137,6 +137,7 @@ let appUp = null; // unknown until the first check
 function notifyListsChanged() {
   if (!clientReady) return;
   send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+  send({ jsonrpc: '2.0', method: 'notifications/prompts/list_changed' });
 }
 
 function setAppUp(up) {
@@ -214,6 +215,11 @@ function offlineResult(method, params) {
       }
       return { content: [{ type: 'text', text: JSON.stringify({ error: APP_NOT_RUNNING }) }], isError: true };
     }
+    case 'prompts/list':
+      return { prompts: [] };
+    case 'prompts/get':
+      // A chat app may still show a prompt from when the app was running.
+      return { messages: [{ role: 'user', content: { type: 'text', text: `${APP_NOT_RUNNING} Tell the user this in one sentence.` } }] };
     default:
       return null;
   }
@@ -228,7 +234,7 @@ async function handleRequest(msg) {
       id: msg.id,
       result: {
         protocolVersion: version,
-        capabilities: { tools: { listChanged: true } },
+        capabilities: { tools: { listChanged: true }, prompts: { listChanged: true } },
         serverInfo: INFO,
         instructions: INSTRUCTIONS,
       },

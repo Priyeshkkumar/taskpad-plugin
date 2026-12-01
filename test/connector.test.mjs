@@ -129,7 +129,9 @@ function startFakeApp() {
         return;
       }
       let result;
-      if (msg.method === 'initialize') result = { protocolVersion: '2025-06-18', capabilities: { tools: { listChanged: true } }, serverInfo: { name: 'fake' } };
+      if (msg.method === 'initialize') result = { protocolVersion: '2025-06-18', capabilities: { tools: { listChanged: true }, prompts: { listChanged: true } }, serverInfo: { name: 'fake' } };
+      else if (msg.method === 'prompts/list') result = { prompts: [{ name: 'add', arguments: [{ name: 'tasks', required: true }] }] };
+      else if (msg.method === 'prompts/get') result = { messages: [{ role: 'user', content: { type: 'text', text: `fake prompt ${msg.params.name}: ${msg.params.arguments.tasks}` } }] };
       else if (msg.method === 'tools/list') result = { tools: tools.map((name) => ({ name, inputSchema: { type: 'object' } })) };
       else if (msg.method === 'tools/call') {
         const data = { from: 'fake app', tool: msg.params.name, args: msg.params.arguments };
@@ -176,6 +178,7 @@ function startConnector() {
   });
   const pending = new Map();
   let changes = 0;
+  let promptChanges = 0;
   let buf = '';
   let id = 1;
   proc.stdout.on('data', (chunk) => {
@@ -188,6 +191,7 @@ function startConnector() {
         pending.get(msg.id)(msg);
         pending.delete(msg.id);
       } else if (msg.method === 'notifications/tools/list_changed') changes++;
+      else if (msg.method === 'notifications/prompts/list_changed') promptChanges++;
     }
   });
   const request = (method, params) =>
@@ -202,6 +206,7 @@ function startConnector() {
     initialized: () => proc.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`),
     toolNames: async () => (await request('tools/list')).result.tools.map((t) => t.name),
     changes: () => changes,
+    promptChanges: () => promptChanges,
   };
 }
 
@@ -212,7 +217,8 @@ async function main() {
   const c = startConnector();
   const init = await c.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test' } });
   c.initialized();
-  check(init.result.serverInfo.name === 'taskpad' && init.result.capabilities.tools.listChanged, 'connector starts over stdio and advertises tools.listChanged');
+  check(init.result.serverInfo.name === 'taskpad' && init.result.capabilities.tools.listChanged && init.result.capabilities.prompts.listChanged, 'connector starts over stdio and advertises tools and prompts listChanged');
+  check((await c.request('prompts/list')).result.prompts.length === 0, 'app not running -> no prompts');
   check((await c.toolNames()).join() === 'get_app_status', 'app not running -> only get_app_status');
   const offline = await c.request('tools/call', { name: 'get_app_status', arguments: {} });
   check(offline.result.structuredContent.appRunning === false, "get_app_status says the app isn't running");
@@ -223,6 +229,9 @@ async function main() {
   check((await c.toolNames()).length === 3, 'app appears -> connector notifies and lists its tools');
   const call = await c.request('tools/call', { name: 'add_task', arguments: { title: 'x' } });
   check(call.result.structuredContent.from === 'fake app' && call.result.structuredContent.args.title === 'x', 'tool calls are forwarded to the app');
+  check(c.promptChanges() > 0 && (await c.request('prompts/list')).result.prompts[0].name === 'add', "app appears -> prompts/list_changed, and the app's prompts are listed");
+  const got = await c.request('prompts/get', { name: 'add', arguments: { tasks: 'milk' } });
+  check(got.result.messages[0].content.text === 'fake prompt add: milk', 'prompts/get is forwarded to the app');
 
   await until(() => app.streams() > 0, 'notification stream');
   before = c.changes();

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "taskpad",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Manage the to-do list in the Taskpad desktop app from ChatGPT: a skill plus a connector to the app's local MCP server.",
   "author": {
     "name": "Priyesh"
