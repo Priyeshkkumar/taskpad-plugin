@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "taskpad-plugins",
+  "owner": { "name": "Priyesh" },
+  "description": "The Taskpad plugin for Claude.",
+  "plugins": [
+    {
+      "name": "taskpad",
+      "source": "./plugin",
+      "description": "Manage the to-do list in the Taskpad desktop app.",
+      "category": "productivity"
+    }
+  ]
+}

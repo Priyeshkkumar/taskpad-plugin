@@ -1,0 +1,13 @@
+{
+  "name": "taskpad-plugin",
+  "version": "1.0.0",
+  "description": "One plugin for Claude and ChatGPT that connects them to the Taskpad desktop app",
+  "private": true,
+  "scripts": {
+    "test": "node test/connector.test.mjs",
+    "build": "node scripts/build.mjs",
+    "install-chatgpt": "node scripts/install-chatgpt.mjs"
+  },
+  "engines": { "node": ">=18" },
+  "license": "MIT"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "taskpad-plugins",
+  "interface": { "displayName": "Taskpad" },
+  "plugins": [
+    {
+      "name": "taskpad",
+      "source": { "source": "local", "path": "./plugin" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

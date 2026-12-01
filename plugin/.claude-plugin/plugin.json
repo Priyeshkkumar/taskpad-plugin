@@ -1,0 +1,10 @@
+{
+  "name": "taskpad",
+  "displayName": "Taskpad",
+  "version": "1.0.0",
+  "description": "Manage the to-do list in the Taskpad desktop app from Claude: a skill plus a connector to the app's local MCP server.",
+  "author": { "name": "Priyesh" },
+  "repository": "https://github.com/Priyeshkkumar/taskpad-plugin",
+  "license": "MIT",
+  "keywords": ["tasks", "to-do", "local", "desktop app"]
+}

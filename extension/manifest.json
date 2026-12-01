@@ -1,0 +1,21 @@
+{
+  "manifest_version": "0.3",
+  "name": "taskpad-connector",
+  "display_name": "Taskpad",
+  "version": "1.0.0",
+  "description": "Gives Claude Desktop chat the tools of the Taskpad desktop app on this computer.",
+  "long_description": "Claude Desktop chat doesn't start a plugin's local MCP server, so this extension runs the Taskpad connector for it. The connector has no tools of its own: it forwards to the Taskpad app on 127.0.0.1. Tools switched off in Taskpad disappear here within a second. If the app isn't running, it says so and connects when the app starts.",
+  "author": { "name": "Priyesh" },
+  "server": {
+    "type": "node",
+    "entry_point": "connector.js",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/connector.js"] }
+  },
+  "tools_generated": true,
+  "keywords": ["tasks", "to-do", "local", "desktop app"],
+  "license": "MIT",
+  "compatibility": {
+    "platforms": ["darwin", "linux", "win32"],
+    "runtimes": { "node": ">=18.0.0" }
+  }
+}
