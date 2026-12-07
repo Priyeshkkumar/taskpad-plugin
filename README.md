@@ -8,8 +8,8 @@ The same `plugin/` folder is read by both apps:
 plugin/
   .claude-plugin/plugin.json   Claude's manifest
   plugin.json                  ChatGPT's manifest (agent-plugins format)
-  .mcp.json                    Claude: start connector.js with node
-  mcp.json                     ChatGPT: start ./taskpad-connector
+  .mcp.json                    Claude: start connector.js with node, plus the remote AWS Knowledge server
+  mcp.json                     ChatGPT: start ./taskpad-connector, plus the remote AWS Knowledge server
   taskpad-connector            launcher for macOS/Linux (sh): finds Node, runs connector.js
   taskpad-connector.cmd        the same launcher for Windows
   connector.js                 the connector: plain Node, no dependencies
@@ -77,6 +77,29 @@ Where they show up:
 MCP skills need protocol revision `2026-07-28`. The connector speaks both eras: chat apps that start with `initialize` (2025-11-25 and older) work as before and see no skills; `2026-07-28` clients get `server/discover`, the skills extension and `subscriptions/listen` for change notifications.
 
 `connector.js` has no tools of its own. It finds the running Taskpad app through `~/.taskpad/app.json` and forwards requests to it on `127.0.0.1`. When you switch a tool on or off in Taskpad, the app sends `tools/list_changed` (and `prompts/list_changed` when the prompt list changes) and the connector passes them on, so open chats update. If Taskpad isn't open, the connector offers only `get_app_status`, which says so. The tools come back when the app starts.
+
+### Second MCP server: AWS Knowledge (remote)
+
+Since 1.6.0 the plugin starts two MCP servers: the local `taskpad` connector over stdio, and [AWS Knowledge](https://knowledge-mcp.global.api.aws) over HTTP. AWS Knowledge is read-only, needs no login and doesn't touch any AWS account. It's there to test one plugin carrying both a local and a remote server; it isn't part of Taskpad.
+
+| Tool | What it does |
+|---|---|
+| `aws___search_documentation` | Search AWS docs; results hold real page text |
+| `aws___read_documentation` | Fetch a full docs page as markdown |
+| `aws___list_regions` | List all AWS regions |
+| `aws___get_regional_availability` | Which regions have a service, API or resource |
+| `aws___retrieve_skill` | Fetch an AWS skill (workflows, references) |
+
+Claude Code shows them as `mcp__plugin_taskpad_aws-knowledge__<tool>`.
+
+The two config files spell the remote transport differently, and each app rejects the other's word:
+
+| File | Read by | Remote server type |
+|---|---|---|
+| `.mcp.json` | Claude | `"http"` |
+| `mcp.json` | ChatGPT (agent-plugins schema) | `"streamable-http"` |
+
+With `"http"`, ChatGPT skips the server and logs `unknown variant http, expected one of stdio, streamable-http, sse`. `npm test` checks both files.
 
 ## Install
 
@@ -168,6 +191,7 @@ The test runs the connector the way Claude and ChatGPT start it, against a small
 - that `tools/list_changed` is passed on
 - that the app stopping is handled
 - that both manifests and both marketplaces describe the same plugin
+- that each MCP config uses only the server types its app accepts (`http` for Claude, `streamable-http` for ChatGPT)
 - that every skill has valid frontmatter and names only tools the app really has
 - that the launcher finds Node with an empty `PATH` and answers over stdio
 - that the bundled one-request route enforces tool availability and works from a relocated installed plugin with no agent CLI or host-config changes
