@@ -1,6 +1,6 @@
 {
   "name": "taskpad-plugin",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "One plugin for Claude and ChatGPT that connects them to the Taskpad desktop app",
   "private": true,
   "scripts": {

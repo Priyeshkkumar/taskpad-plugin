@@ -23,7 +23,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 
-const INFO = { name: 'taskpad', title: 'Taskpad', version: '1.6.0' };
+const INFO = { name: 'taskpad', title: 'Taskpad', version: '1.6.1' };
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MODERN_VERSIONS = ['2026-07-28'];
 const META_VERSION = 'io.modelcontextprotocol/protocolVersion';

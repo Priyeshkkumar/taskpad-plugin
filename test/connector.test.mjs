@@ -46,6 +46,10 @@ function checkManifests() {
     om.command === './taskpad-connector' && om.cwd === '${PLUGIN_ROOT}' && (fs.statSync(path.join(ROOT, 'plugin', 'taskpad-connector')).mode & 0o111) !== 0,
     'ChatGPT MCP config uses the contained, executable ./taskpad-connector launcher',
   );
+  // ChatGPT (agent-plugins schema) rejects "http"; Claude's .mcp.json rejects "streamable-http".
+  const types = (f) => Object.values(read('plugin', f).mcpServers).map((s) => s.type ?? 'stdio');
+  check(types('mcp.json').every((t) => ['stdio', 'streamable-http', 'sse'].includes(t)), 'ChatGPT MCP config uses only stdio, streamable-http or sse');
+  check(types('.mcp.json').every((t) => ['stdio', 'http', 'sse'].includes(t)), 'Claude MCP config uses only stdio, http or sse');
   const cmd = fs.readFileSync(path.join(ROOT, 'plugin', 'taskpad-connector.cmd'), 'utf8');
   check(cmd.includes('"%~dp0connector.js"'), 'Windows launcher (taskpad-connector.cmd) starts the same connector.js');
   const ext = read('extension', 'manifest.json');

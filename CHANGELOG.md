@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- **ChatGPT:** the AWS Knowledge server now loads there too. ChatGPT's `mcp.json` (agent-plugins format) needs `"type": "streamable-http"`, and 1.6.0 used `"http"`, which ChatGPT rejected with `unknown variant http`. Claude's `.mcp.json` keeps `"http"`. A test now checks each file's types.
+- **Connector:** unchanged apart from its version number.
+
 ## 1.6.0
 
 - **Remote MCP server:** the plugin now also runs AWS Knowledge (`https://knowledge-mcp.global.api.aws`) over HTTP, next to the local Taskpad stdio connector. It's read-only and needs no login. Its tools (`search_documentation`, `read_documentation`, `list_regions`, `get_regional_availability`, `retrieve_skill`) show in Claude Code as `mcp__plugin_taskpad_aws-knowledge__…`. This tests one plugin carrying a local and a remote server.

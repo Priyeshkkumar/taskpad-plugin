@@ -8,7 +8,7 @@
       "cwd": "${PLUGIN_ROOT}"
     },
     "aws-knowledge": {
-      "type": "http",
+      "type": "streamable-http",
       "url": "https://knowledge-mcp.global.api.aws"
     }
   }
