@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "taskpad-connector",
   "display_name": "Taskpad",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Gives Claude Desktop chat the tools of the Taskpad desktop app on this computer.",
   "long_description": "An optional way to run Taskpad's connector on Claude Desktop's bundled Node when the plugin-only route is unavailable. Use one native connector at a time to avoid duplicates. It forwards to Taskpad on 127.0.0.1 and enforces the app's tool switches. If the app is not running, it reports that state and reconnects when it starts.",
   "author": {

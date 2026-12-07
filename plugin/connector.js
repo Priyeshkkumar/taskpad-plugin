@@ -5,8 +5,15 @@
 //
 // Claude starts this over stdio. It holds no tools: it forwards every MCP request to the
 // Taskpad app on 127.0.0.1 (found through <data dir>/app.json) and passes the app's
-// notifications (tools/list_changed, prompts/list_changed) back. Tools and their on/off switches live in the
+// notifications (tools/list_changed, prompts/list_changed, resources/list_changed) back. Tools and their on/off switches live in the
 // app, so they can change without this connector being reinstalled.
+//
+// Dual-era: legacy chat apps (MCP 2025-11-25 and older) start with initialize and get
+// notifications as soon as they send notifications/initialized. Modern ones (2026-07-28)
+// send no handshake: every request names its version in _meta, server/discover replaces
+// initialize, and notifications go only to an open subscriptions/listen request. Only
+// modern clients are told about the app's skills (the io.modelcontextprotocol/skills
+// extension); Claude Code loads MCP skills only on 2026-07-28.
 //
 // If the app isn't running, the connector offers a single get_app_status tool that
 // says so, keeps checking, and tells Claude to refresh its lists when the app comes back.
@@ -16,8 +23,25 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 
-const INFO = { name: 'taskpad', title: 'Taskpad', version: '1.4.0' };
+const INFO = { name: 'taskpad', title: 'Taskpad', version: '1.5.0' };
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+const MODERN_VERSIONS = ['2026-07-28'];
+const META_VERSION = 'io.modelcontextprotocol/protocolVersion';
+const META_CLIENT = 'io.modelcontextprotocol/clientInfo';
+const META_SERVER = 'io.modelcontextprotocol/serverInfo';
+const META_SUBSCRIPTION = 'io.modelcontextprotocol/subscriptionId';
+const MODERN_CAPABILITIES = {
+  tools: { listChanged: true },
+  prompts: { listChanged: true },
+  resources: { listChanged: true },
+  extensions: { 'io.modelcontextprotocol/skills': {} },
+};
+// subscriptions/listen filter key for each notification the app sends.
+const FILTER_KEYS = {
+  'notifications/tools/list_changed': 'toolsListChanged',
+  'notifications/prompts/list_changed': 'promptsListChanged',
+  'notifications/resources/list_changed': 'resourcesListChanged',
+};
 const MAX_LINE_BYTES = 4 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 30000;
 const RETRY_MS = Number(process.env.TASKPAD_CONNECTOR_RETRY_MS) || 2000;
@@ -81,9 +105,10 @@ class AppUnavailable extends Error {}
 // Taskpad app with every request, so its activity log can say who called which tool.
 let clientHeader = 'unknown';
 
-function rememberClient(params) {
-  const info = isPlainObject(params) && isPlainObject(params.clientInfo) ? params.clientInfo : {};
+function rememberClient(info) {
+  if (!isPlainObject(info)) info = {};
   const text = `${info.name || 'unknown'} ${info.version || ''}`.replace(/[^\x20-\x7e]/g, '').trim().slice(0, 120);
+  if ((text || 'unknown') === clientHeader) return;
   clientHeader = text || 'unknown';
   log(`client: ${clientHeader}`);
 }
@@ -143,13 +168,23 @@ async function forward(message) {
 // ---------------------------------------------------------------------------
 // App up/down state and the notification stream
 
-let clientReady = false;
+let clientReady = false; // a legacy client sent notifications/initialized
 let appUp = null; // unknown until the first check
+// Open subscriptions/listen requests from modern clients: request id -> filter.
+const subscriptions = new Map();
+
+// Sends a notification to a legacy client, and to every modern subscription that asked for it.
+function notify(msg) {
+  if (clientReady) send(msg);
+  const key = FILTER_KEYS[msg.method];
+  if (!key) return;
+  for (const [id, filter] of subscriptions) {
+    if (filter[key]) send({ ...msg, params: { ...msg.params, _meta: { [META_SUBSCRIPTION]: id } } });
+  }
+}
 
 function notifyListsChanged() {
-  if (!clientReady) return;
-  send({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
-  send({ jsonrpc: '2.0', method: 'notifications/prompts/list_changed' });
+  for (const method of Object.keys(FILTER_KEYS)) notify({ jsonrpc: '2.0', method });
 }
 
 function setAppUp(up) {
@@ -199,7 +234,7 @@ function watchApp() {
         if (!data) continue;
         try {
           const msg = JSON.parse(data);
-          if (isPlainObject(msg) && typeof msg.method === 'string' && msg.method.startsWith('notifications/') && clientReady) send(msg);
+          if (isPlainObject(msg) && typeof msg.method === 'string' && msg.method.startsWith('notifications/')) notify(msg);
         } catch {
           log('Ignored a notification that was not JSON.');
         }
@@ -232,14 +267,67 @@ function offlineResult(method, params) {
     case 'prompts/get':
       // A chat app may still show a prompt from when the app was running.
       return { messages: [{ role: 'user', content: { type: 'text', text: `${APP_NOT_RUNNING} Tell the user this in one sentence.` } }] };
+    case 'skills/list':
+      return { skills: [] };
+    case 'resources/list':
+      return { resources: [] };
+    case 'resources/templates/list':
+      return { resourceTemplates: [] };
     default:
       return null;
   }
 }
 
+// Modern requests name their version in _meta. Returns {modern, meta} or {error}.
+function requestEra(msg) {
+  const meta = isPlainObject(msg.params) && isPlainObject(msg.params._meta) ? msg.params._meta : {};
+  const version = meta[META_VERSION];
+  if (version === undefined && msg.method !== 'server/discover') return { modern: false };
+  if (MODERN_VERSIONS.includes(version)) return { modern: true, meta };
+  if (typeof version !== 'string') return { error: { code: -32602, message: `Missing _meta["${META_VERSION}"]` } };
+  if (PROTOCOL_VERSIONS.includes(version) && msg.method !== 'server/discover') return { modern: false };
+  return { error: { code: -32022, message: 'Unsupported protocol version', data: { supported: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], requested: version.slice(0, 40) } } };
+}
+
+// Adds what every 2026-07-28 result carries. The app does this itself; offline answers and
+// answers from an app too old to know 2026-07-28 need it here.
+const CACHEABLE = /\/list$|^resources\/read$|^skills\/get$|^server\/discover$/;
+function modernResult(method, result) {
+  if (!isPlainObject(result)) return result;
+  const out = { resultType: 'complete', ...result, _meta: { [META_SERVER]: INFO, ...result._meta } };
+  if (CACHEABLE.test(method) && out.ttlMs === undefined) Object.assign(out, { ttlMs: 0, cacheScope: 'private' });
+  return out;
+}
+
+async function handleModern(msg, meta) {
+  rememberClient(meta[META_CLIENT]);
+  if (msg.method === 'server/discover') {
+    return { supportedVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], capabilities: MODERN_CAPABILITIES, instructions: INSTRUCTIONS, _meta: { [META_SERVER]: INFO } };
+  }
+  if (msg.method === 'subscriptions/listen') {
+    // Stays open: never answered unless the client cancels it (then nothing is sent).
+    const asked = isPlainObject(msg.params) && isPlainObject(msg.params.notifications) ? msg.params.notifications : {};
+    const filter = {};
+    for (const key of Object.values(FILTER_KEYS)) if (asked[key] === true) filter[key] = true;
+    subscriptions.set(msg.id, filter);
+    send({ jsonrpc: '2.0', method: 'notifications/subscriptions/acknowledged', params: { _meta: { [META_SUBSCRIPTION]: msg.id }, notifications: filter } });
+    return null;
+  }
+  return undefined; // forward to the app
+}
+
 async function handleRequest(msg) {
+  const era = requestEra(msg);
+  if (era.error) return { jsonrpc: '2.0', id: msg.id, error: era.error };
+  if (era.modern) {
+    const local = await handleModern(msg, era.meta);
+    if (local === null) return null;
+    if (local !== undefined) return { jsonrpc: '2.0', id: msg.id, result: modernResult(msg.method, local) };
+    const response = await forwardOrOffline(msg);
+    return response.result ? { ...response, result: modernResult(msg.method, response.result) } : response;
+  }
   if (msg.method === 'initialize') {
-    rememberClient(msg.params);
+    rememberClient(isPlainObject(msg.params) ? msg.params.clientInfo : undefined);
     const requested = isPlainObject(msg.params) ? msg.params.protocolVersion : undefined;
     const version = PROTOCOL_VERSIONS.includes(requested) ? requested : PROTOCOL_VERSIONS[0];
     return {
@@ -253,8 +341,11 @@ async function handleRequest(msg) {
       },
     };
   }
-  if (msg.method === 'ping') return { jsonrpc: '2.0', id: msg.id, result: {} };
+  return forwardOrOffline(msg);
+}
 
+async function forwardOrOffline(msg) {
+  if (msg.method === 'ping') return { jsonrpc: '2.0', id: msg.id, result: {} };
   try {
     const response = await forward(msg);
     setAppUp(true);
@@ -267,7 +358,9 @@ async function handleRequest(msg) {
     setAppUp(false);
     const result = offlineResult(msg.method, msg.params);
     if (result) return { jsonrpc: '2.0', id: msg.id, result };
-    return { jsonrpc: '2.0', id: msg.id, error: { code: -32603, message: APP_NOT_RUNNING } };
+    // skills/get and resources/read: the skill can't be served while the app is closed.
+    const code = ['skills/get', 'resources/read'].includes(msg.method) ? -32602 : -32603;
+    return { jsonrpc: '2.0', id: msg.id, error: { code, message: APP_NOT_RUNNING } };
   }
 }
 
@@ -287,6 +380,8 @@ async function handleLine(line) {
   }
   if (!hasId) {
     if (msg.method === 'notifications/initialized') clientReady = true;
+    // A cancelled subscriptions/listen ends that subscription; nothing more is sent for it.
+    if (msg.method === 'notifications/cancelled' && isPlainObject(msg.params)) subscriptions.delete(msg.params.requestId);
     return; // the app is stateless, so client notifications need not be forwarded
   }
   const response = await handleRequest(msg);

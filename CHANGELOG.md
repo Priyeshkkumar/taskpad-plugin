@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+
+- **Skills over MCP:** two new skills, `add-bold` and `add-italics`, are served by the Taskpad app through the official Skills extension (`io.modelcontextprotocol/skills`), not as plugin files, so they never show twice. Claude Code 2.1.331+ shows them as `/plugin_taskpad_taskpad:add-bold` and `/plugin_taskpad_taskpad:add-italics`. They're hidden while `list_tasks` or `update_task` is off. Needs Taskpad app 1.3.0 or newer.
+- **MCP 2026-07-28:** the connector is now dual-era. Legacy chat apps start with `initialize` as before. Modern ones get `server/discover`, per-request `_meta` versions, `resultType` and cache hints, and notifications through `subscriptions/listen`. Unsupported versions get `-32022`.
+- **Connector:** changed. Reinstall `taskpad.mcpb` if you use it (it gains 2026-07-28 support, but Claude Desktop doesn't load MCP skills from extensions).
+
 ## 1.4.0
 
 - **Plugin-only fallback:** when native Taskpad MCP tools are absent, skills can use the bundled `taskpad-request.cjs` runner through the existing Node launcher, provided the host permits local execution. The runner reuses the connector's MCP forwarding, checks advertised tools and exits after one request.

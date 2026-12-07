@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const VERSION = JSON.parse(fs.readFileSync(path.join(root, 'plugin', 'plugin.json'), 'utf8')).version;
 const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'taskpad-request-'));
 const token = crypto.randomBytes(16).toString('hex');
 const called = [];
@@ -57,7 +58,7 @@ try {
   fs.writeFileSync(path.join(temporary, 'app.json'), JSON.stringify({ url: `http://127.0.0.1:${server.address().port}/mcp`, token, pid: process.pid }), { mode: 0o600 });
   result = await run({ tool: 'get_app_status', client: 'chatgpt-plugin-script' });
   check(result.code === 0 && result.value.data.appRunning === true, 'bundled runner reaches the authenticated app');
-  check(clients.at(-1) === 'chatgpt-plugin-script 1.4.0', 'activity attribution includes the script route');
+  check(clients.at(-1) === `chatgpt-plugin-script ${VERSION}`, 'activity attribution includes the script route');
   result = await run({ action: 'list' });
   check(result.value.data.tools.length === 3, 'catalog contains only advertised tools');
   const title = `Keep spaces, 'quotes', $() and backticks \` literal`;

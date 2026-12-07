@@ -55,6 +55,27 @@ Where they show up:
 
 Each prompt takes one free-text argument, because Claude Code splits command arguments on spaces.
 
+### Skills over MCP: `add-bold` and `add-italics`
+
+Two skills aren't files in the plugin. The Taskpad app (1.3.0 or newer) serves them through the official [Skills extension](https://modelcontextprotocol.io/extensions/skills/overview) (`io.modelcontextprotocol/skills`). Because they exist in one place only, no chat app sees them twice.
+
+| Skill | What it does | Example |
+|---|---|---|
+| `add-bold` | Puts a task, a word in it, or its notes in `**bold**` | `/plugin_taskpad_taskpad:add-bold #3` |
+| `add-italics` | Puts it in `*italics*` | `/plugin_taskpad_taskpad:add-italics call plumber` |
+
+The Taskpad window shows the formatting. Like the prompts, both skills are hidden while `list_tasks` or `update_task` is off.
+
+Where they show up:
+
+| App | Skills over MCP |
+|---|---|
+| Claude Code 2.1.331+ (terminal, JetBrains, Desktop app's Code tab) | ✅ `/plugin_taskpad_taskpad:add-bold`, or ask Claude. Public beta: needs a Pro, Max or Ultra login and a supported model; see [Claude Code: skills from MCP servers](https://code.claude.com/docs/en/mcp#use-skills-from-mcp-servers) |
+| Claude Desktop chat, `.mcpb` | ❌ Not supported there |
+| ChatGPT desktop, Codex | ❌ Planned by OpenAI, not available yet |
+
+MCP skills need protocol revision `2026-07-28`. The connector speaks both eras: chat apps that start with `initialize` (2025-11-25 and older) work as before and see no skills; `2026-07-28` clients get `server/discover`, the skills extension and `subscriptions/listen` for change notifications.
+
 `connector.js` has no tools of its own. It finds the running Taskpad app through `~/.taskpad/app.json` and forwards requests to it on `127.0.0.1`. When you switch a tool on or off in Taskpad, the app sends `tools/list_changed` (and `prompts/list_changed` when the prompt list changes) and the connector passes them on, so open chats update. If Taskpad isn't open, the connector offers only `get_app_status`, which says so. The tools come back when the app starts.
 
 ## Install

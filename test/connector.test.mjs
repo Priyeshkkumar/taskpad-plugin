@@ -135,6 +135,7 @@ function startFakeApp() {
       else if (msg.method === 'prompts/list') result = { prompts: [{ name: 'add', arguments: [{ name: 'tasks', required: true }] }] };
       else if (msg.method === 'prompts/get') result = { messages: [{ role: 'user', content: { type: 'text', text: `fake prompt ${msg.params.name}: ${msg.params.arguments.tasks}` } }] };
       else if (msg.method === 'tools/list') result = { tools: tools.map((name) => ({ name, inputSchema: { type: 'object' } })) };
+      else if (msg.method === 'skills/list') result = { skills: [{ uri: 'skill://add-bold/SKILL.md', frontmatter: { name: 'add-bold', description: 'd' }, resources: [] }], ttlMs: 0, cacheScope: 'private', resultType: 'complete' };
       else if (msg.method === 'tools/call') {
         const data = { from: 'fake app', tool: msg.params.name, args: msg.params.arguments };
         result = { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data, isError: false };
@@ -182,6 +183,7 @@ function startConnector() {
   const pending = new Map();
   let changes = 0;
   let promptChanges = 0;
+  const subscribed = [];
   let buf = '';
   let id = 1;
   proc.stdout.on('data', (chunk) => {
@@ -190,7 +192,9 @@ function startConnector() {
     while ((nl = buf.indexOf('\n')) !== -1) {
       const msg = JSON.parse(buf.slice(0, nl));
       buf = buf.slice(nl + 1);
-      if (pending.has(msg.id)) {
+      const sub = msg.params && msg.params._meta && msg.params._meta['io.modelcontextprotocol/subscriptionId'];
+      if (sub !== undefined && !msg.id) subscribed.push(msg);
+      else if (pending.has(msg.id)) {
         pending.get(msg.id)(msg);
         pending.delete(msg.id);
       } else if (msg.method === 'notifications/tools/list_changed') changes++;
@@ -210,7 +214,46 @@ function startConnector() {
     toolNames: async () => (await request('tools/list')).result.tools.map((t) => t.name),
     changes: () => changes,
     promptChanges: () => promptChanges,
+    subscribed: () => subscribed,
   };
+}
+
+// A 2026-07-28 client: no initialize, version in every request's _meta, notifications only
+// through subscriptions/listen.
+async function checkModern() {
+  const c = startConnector();
+  const meta = { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientInfo': { name: 'claude-code', version: '2.1.337' }, 'io.modelcontextprotocol/clientCapabilities': {} };
+  const modern = (method, params = {}) => c.request(method, { ...params, _meta: meta });
+
+  const d = (await modern('server/discover')).result;
+  check(d.resultType === 'complete' && d.supportedVersions[0] === '2026-07-28' && d.capabilities.extensions['io.modelcontextprotocol/skills'] && d.capabilities.resources && d._meta['io.modelcontextprotocol/serverInfo'].name === 'taskpad' && d.ttlMs === 0, 'modern: server/discover advertises 2026-07-28, resources and the skills extension');
+  const bad = await c.request('server/discover', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } });
+  check(bad.error.code === -32022 && bad.error.data.supported.includes('2026-07-28'), 'modern: unsupported version -> -32022 with the supported list');
+  const offlineSkills = (await modern('skills/list')).result;
+  check(offlineSkills.skills.length === 0 && offlineSkills.resultType === 'complete' && offlineSkills.cacheScope === 'private', 'modern: app not running -> no skills, with resultType and cache hints');
+  check((await modern('skills/get', { uri: 'skill://add-bold/SKILL.md' })).error.code === -32602, 'modern: app not running -> skills/get is -32602');
+
+  // Notifications reach a modern client only through its subscription, tagged with its id.
+  c.proc.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 'sub-1', method: 'subscriptions/listen', params: { _meta: meta, notifications: { toolsListChanged: true, resourcesListChanged: true, bogus: true } } })}\n`);
+  const ack = await until(() => c.subscribed().find((m) => m.method === 'notifications/subscriptions/acknowledged'), 'subscription acknowledged');
+  check(ack.params._meta['io.modelcontextprotocol/subscriptionId'] === 'sub-1' && ack.params.notifications.toolsListChanged && ack.params.notifications.resourcesListChanged && !ack.params.notifications.bogus && !ack.params.notifications.promptsListChanged, 'modern: subscriptions/listen is acknowledged with the filter it honours');
+  const app = await startFakeApp();
+  await until(() => c.subscribed().some((m) => m.method === 'notifications/tools/list_changed'), 'tools list_changed on the subscription');
+  check(c.subscribed().some((m) => m.method === 'notifications/resources/list_changed') && !c.subscribed().some((m) => m.method === 'notifications/prompts/list_changed') && c.changes() === 0, 'modern: app appears -> only the subscribed list_changed, tagged with the subscription id');
+  const online = (await modern('skills/list')).result;
+  check(online.skills[0].frontmatter.name === 'add-bold' && online._meta['io.modelcontextprotocol/serverInfo'].name === 'taskpad', "modern: skills/list is forwarded to the app");
+  check(app.seenClients().at(-1) === 'claude-code 2.1.337', 'modern: the chat app is named from _meta clientInfo');
+  const tools = (await modern('tools/list')).result;
+  check(tools.resultType === 'complete' && tools.ttlMs === 0 && tools.tools.length === 3, 'modern: forwarded results from an older app get resultType and cache hints');
+
+  c.proc.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 'sub-1' } })}\n`);
+  await modern('tools/list');
+  const seen = c.subscribed().length;
+  app.setTools(['get_app_status']);
+  await sleep(200);
+  check(c.subscribed().length === seen, 'modern: a cancelled subscription gets no more notifications');
+  app.stop();
+  c.proc.kill();
 }
 
 async function main() {
@@ -249,6 +292,7 @@ async function main() {
   check((await c.toolNames()).join() === 'get_app_status', 'app stops -> back to offline mode');
 
   c.proc.kill();
+  await checkModern();
   console.log(`\n${passed} checks passed`);
 }
 
