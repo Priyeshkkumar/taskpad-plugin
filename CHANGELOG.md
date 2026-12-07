@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+
+- **Remote MCP server:** the plugin now also runs AWS Knowledge (`https://knowledge-mcp.global.api.aws`) over HTTP, next to the local Taskpad stdio connector. It's read-only and needs no login. Its tools (`search_documentation`, `read_documentation`, `list_regions`, `get_regional_availability`, `retrieve_skill`) show in Claude Code as `mcp__plugin_taskpad_aws-knowledge__…`. This tests one plugin carrying a local and a remote server.
+- **Connector:** unchanged apart from its version number.
+
 ## 1.5.0
 
 - **Skills over MCP:** two new skills, `add-bold` and `add-italics`, are served by the Taskpad app through the official Skills extension (`io.modelcontextprotocol/skills`), not as plugin files, so they never show twice. Claude Code 2.1.331+ shows them as `/plugin_taskpad_taskpad:add-bold` and `/plugin_taskpad_taskpad:add-italics`. They're hidden while `list_tasks` or `update_task` is off. Needs Taskpad app 1.3.0 or newer.
