@@ -6,6 +6,10 @@
       "command": "./taskpad-connector",
       "args": [],
       "cwd": "${PLUGIN_ROOT}"
+    },
+    "aws-knowledge": {
+      "type": "http",
+      "url": "https://knowledge-mcp.global.api.aws"
     }
   }
 }

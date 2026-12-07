@@ -3,6 +3,10 @@
     "taskpad": {
       "command": "node",
       "args": ["${CLAUDE_PLUGIN_ROOT}/connector.js"]
+    },
+    "aws-knowledge": {
+      "type": "http",
+      "url": "https://knowledge-mcp.global.api.aws"
     }
   }
 }
